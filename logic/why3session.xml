@@ -62,7 +62,7 @@
  <goal name="type_soundness">
  </goal>
 </theory>
-<theory name="Logic" proved="true">
+<theory name="Logic">
  <goal name="term_of_atom_var" proved="true">
  <proof prover="0"><result status="valid" time="0.013334" steps="33"/></proof>
  </goal>
@@ -72,15 +72,15 @@
  <goal name="interp_junk" proved="true">
  <proof prover="0"><result status="valid" time="0.011678" steps="91"/></proof>
  </goal>
- <goal name="binds_swap" proved="true">
- <transf name="compute" proved="true" >
-  <goal name="binds_swap.0" proved="true">
-  <proof prover="1"><result status="valid" time="0.006307" steps="5943"/></proof>
+ <goal name="binds_swap">
+ <transf name="compute" >
+  <goal name="binds_swap.0">
+  <proof prover="1" obsolete="true"><result status="valid" time="0.006307" steps="5943"/></proof>
   </goal>
  </transf>
  </goal>
- <goal name="binds_first_wins" proved="true">
- <proof prover="0"><result status="valid" time="0.013069" steps="33"/></proof>
+ <goal name="binds_first_wins">
+ <proof prover="0" obsolete="true"><result status="valid" time="0.013069" steps="33"/></proof>
  </goal>
 </theory>
 </file>

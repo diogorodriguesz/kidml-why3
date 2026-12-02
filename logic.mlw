@@ -755,12 +755,37 @@ module Logic
     | Nil           -> env
     | Cons (x, v) r -> (extend_env env r)[x <- v]
     end     
+      
+  (* integer comparisons on values; false if an operand is not an integer *)
+  predicate interp_cmp (c : cmp) (v1 v2 : value) =
+    match v1, v2 with
+    | VConst (CInt n1), VConst (CInt n2) ->
+        match c with
+        | Lt -> n1 < n2
+        | Le -> n1 <= n2
+        end
+    | _ -> false
+    end
     
-  (* now the let case will be something like this:
-      | FLet bs f -> interp_fmla (extend_env env (interp_binds env bs)) f *)
-
-
-
+  (* truth of a formula in an environment *)
+  predicate interp_fmla (env : env) (f : fmla) =
+    match f with
+    | FTrue          -> true
+    | FFalse         -> false
+    | FEq t1 t2      -> interp_term env t1 = interp_term env t2
+    | FCmp c t1 t2   -> interp_cmp c (interp_term env t1) (interp_term env t2)
+    | FAnd f1 f2     -> interp_fmla env f1 /\ interp_fmla env f2
+    | FImp f1 f2     -> interp_fmla env f1 -> interp_fmla env f2
+    | FNot f1        -> not (interp_fmla env f1)
+    | FLet bs f1     -> interp_fmla (extend_env env (interp_binds env bs)) f1
+    | FForall x t f1 -> forall v : value. typeof_value v = t -> interp_fmla env[x <- v] f1
+    end      
+ 
+  (* a formula is valid if it is true in every environment *)
+  predicate valid (f : fmla) = forall env : env. interp_fmla env f
+ 
+ 
+ 
   (* x = 1, y = 2 *)
   constant env_xy : env =
     empty_env["x" <- VConst (CInt 1)]["y" <- VConst (CInt 2)]
@@ -776,6 +801,6 @@ module Logic
   goal binds_first_wins:
     let env' = extend_env empty_env
                  (Cons ("r", VConst (CInt 1)) (Cons ("r", VConst (CInt 2)) Nil)) in
-    env'["r"] = VConst (CInt 1)
+    env'["r"] = VConst (CInt 1) 
     
 end
