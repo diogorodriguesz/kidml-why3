@@ -770,15 +770,15 @@ module Logic
   (* truth of a formula in an environment *)
   predicate interp_fmla (env : env) (f : fmla) =
     match f with
-    | FTrue          -> true
-    | FFalse         -> false
-    | FEq t1 t2      -> interp_term env t1 = interp_term env t2
-    | FCmp c t1 t2   -> interp_cmp c (interp_term env t1) (interp_term env t2)
-    | FAnd f1 f2     -> interp_fmla env f1 /\ interp_fmla env f2
-    | FImp f1 f2     -> interp_fmla env f1 -> interp_fmla env f2
-    | FNot f1        -> not (interp_fmla env f1)
-    | FLet bs f1     -> interp_fmla (extend_env env (interp_binds env bs)) f1
-    | FForall x t f1 -> forall v : value. typeof_value v = t -> interp_fmla env[x <- v] f1
+    | FTrue           -> true
+    | FFalse          -> false
+    | FEq     t1 t2   -> interp_term env t1 = interp_term env t2
+    | FCmp    c t1 t2 -> interp_cmp c (interp_term env t1) (interp_term env t2)
+    | FAnd    f1 f2   -> interp_fmla env f1 /\ interp_fmla env f2
+    | FImp    f1 f2   -> interp_fmla env f1 -> interp_fmla env f2
+    | FNot    f1      -> not (interp_fmla env f1)
+    | FLet    bs f1   -> interp_fmla (extend_env env (interp_binds env bs)) f1
+    | FForall x t f1  -> forall v : value. typeof_value v = t -> interp_fmla env[x <- v] f1
     end      
  
   (* a formula is valid if it is true in every environment *)
@@ -802,5 +802,62 @@ module Logic
     let env' = extend_env empty_env
                  (Cons ("r", VConst (CInt 1)) (Cons ("r", VConst (CInt 2)) Nil)) in
     env'["r"] = VConst (CInt 1) 
+
+
+
+  (* x occurs in t (terms have no binders, so every occurrence is free) *)
+  predicate free_in_term (x : ident) (t : term) =
+    match t with
+    | TmVal _       -> false
+    | TmVar y       -> x = y
+    | TmBin _ t1 t2 -> free_in_term x t1 \/ free_in_term x t2
+    end 
     
+  (* x occurs in one of the terms bound by a FLet *)
+  predicate free_in_binds (x : ident) (bs : list (ident, term)) =
+    match bs with
+    | Nil           -> false
+    | Cons (_, t) r -> free_in_term x t \/ free_in_binds x r
+    end
+    
+  (* x is one of the names bound by a FLet *)
+  predicate bound_in_binds (x : ident) (bs : list (ident, term)) =
+    match bs with
+    | Nil           -> false
+    | Cons (y, _) r -> x = y \/ bound_in_binds x r
+    end
+
+  (* x occurs free in f *)
+  predicate free_in_fmla (x : ident) (f : fmla) =
+    match f with
+    | FTrue | FFalse            -> false
+    | FEq t1 t2 | FCmp _ t1 t2  -> free_in_term x t1 \/ free_in_term x t2
+    | FAnd f1 f2 | FImp f1 f2   -> free_in_fmla x f1 \/ free_in_fmla x f2
+    | FNot f1                   -> free_in_fmla x f1
+    | FLet bs f1                -> free_in_binds x bs \/ (not (bound_in_binds x bs) /\ free_in_fmla x f1)
+    | FForall y _ f1            -> x <> y /\ free_in_fmla x f1
+    end
+    
+  (* coincidence lemma *)
+  
+  (* terms: same value in environments that agree on the variables of t *)
+  lemma coincidence_term:
+    forall t : term, env1 env2 : env.
+      (forall x. free_in_term x t -> env1[x] = env2[x]) ->
+      interp_term env1 t = interp_term env2 t
+      
+  (* FLet: two environments that agree on the free variables of the bound terms,
+     and on x unless x is bound, still agree on x after the FLet extends them *)
+  lemma coincidence_binds:
+    forall bs : list (ident, term), env1 env2 : env, x : ident.
+      (forall z. free_in_binds z bs -> env1[z] = env2[z]) ->
+      (bound_in_binds x bs \/ env1[x] = env2[x]) ->
+      (extend_env env1 (interp_binds env1 bs))[x] = (extend_env env2 (interp_binds env2 bs))[x]
+
+  (* formulas: same truth value in environments that agree on the free variables of f *)
+  lemma coincidence_fmla:
+    forall f : fmla, env1 env2 : env.
+      (forall x. free_in_fmla x f -> env1[x] = env2[x]) ->
+      (interp_fmla env1 f <-> interp_fmla env2 f)
+ 
 end
