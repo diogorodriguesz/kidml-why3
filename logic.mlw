@@ -71,7 +71,7 @@ module Result
 
   type result =
     | RVals (list value) 
-    | RRaise exn (list value) 
+    | RRaise exn (list value)
     | RAbsurd 
     | RDiv 
     | RErr
@@ -649,6 +649,7 @@ module Logic
   use list.List
   use map.Map
   use map.Const
+  use option.Option
   use Notation
   use Syntax
   use Types
@@ -754,7 +755,7 @@ module Logic
     match vs with
     | Nil           -> env
     | Cons (x, v) r -> (extend_env env r)[x <- v]
-    end     
+    end
       
   (* integer comparisons on values; false if an operand is not an integer *)
   predicate interp_cmp (c : cmp) (v1 v2 : value) =
@@ -859,5 +860,20 @@ module Logic
     forall f : fmla, env1 env2 : env.
       (forall x. free_in_fmla x f -> env1[x] = env2[x]) ->
       (interp_fmla env1 f <-> interp_fmla env2 f)
- 
+      
+  (* typing of terms and formulas *)
+  
+  (* typing of terms: in context c, term t has type ty (ghost status is ignored) *)
+  inductive type_term (c : ctx) (t : term) (ty : ty) =
+    | tt_val : forall c v ty.
+        typeof_value v = ty ->
+        type_term c (TmVal v) ty
+    | tt_var : forall c x s ty.
+        c[x] = Some (s ty) -> 
+        type_term c (TmVar x) ty
+    | tt_bin : forall c op t1 t2.
+        type_term c t1 (TApp TInt Nil) ->
+        type_term c t2 (TApp TInt Nil) ->
+        type_term c (TmBin op t1 t2) (TApp TInt Nil)
+          
 end
