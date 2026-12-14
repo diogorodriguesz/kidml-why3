@@ -691,13 +691,6 @@ module Logic
   constant ex_succ : fmla =
     FForall "x" (TApp TInt Nil)
       (FCmp Lt (TmVar "x") (TmBin Add (TmVar "x") (TmVal (VConst (CInt 1)))))
-      
-  (* let r1 = y, r2 = x in r2 < r1  (wp of (y, x) for the postcondition ([r1; r2], r2 < r1)) *)
-  constant ex_swap : fmla =
-    FLet (Cons ("r1", TmVar "y") (Cons ("r2", TmVar "x") Nil))
-      (FCmp Lt (TmVar "r2") (TmVar "r1"))
-
-  goal term_of_atom_var: term_of_atom (AVar "x") = TmVar "x"
   
   
   
@@ -869,11 +862,78 @@ module Logic
         typeof_value v = ty ->
         type_term c (TmVal v) ty
     | tt_var : forall c x s ty.
-        c[x] = Some (s ty) -> 
+        c[x] = Some (s, ty) -> 
         type_term c (TmVar x) ty
     | tt_bin : forall c op t1 t2.
         type_term c t1 (TApp TInt Nil) ->
         type_term c t2 (TApp TInt Nil) ->
         type_term c (TmBin op t1 t2) (TApp TInt Nil)
-          
+        
+  (* the types a quantified variable may range over *)
+  predicate base_type (ty : ty) =
+    ty = TApp TInt Nil \/ ty = TApp TBool Nil \/ ty = TApp TUnit Nil
+    
+  (* the names bound by a FLet *)
+  function bind_names (bs : list (ident, term)) : list ident =
+    match bs with
+    | Nil           -> Nil
+    | Cons (x, _) r -> Cons x (bind_names r)
+    end
+
+  (* the terms bound by a FLet have the types ts, one per binding *)
+  predicate type_binds (c : ctx) (bs : list (ident, term)) (ts : list ty) =
+    match bs, ts with
+    | Nil, Nil                     -> true
+    | Cons (_, t) r, Cons ty ts1   -> type_term c t ty /\ type_binds c r ts1
+    | _                            -> false
+    end
+
+  (* add the names bound by a FLet to the context, as ghost variables (last bind wins) *)
+  function extend_binds (c : ctx) (bs : list (ident, term)) (ts : list ty) : ctx =
+    match bs, ts with
+    | Cons (x, _) r, Cons ty ts1 -> (extend_binds c r ts1)[x <- Some (Ghost, ty)]
+    | _                          -> c
+    end
+        
+  (* typing of formulas: in context c, formula f is well typed *)
+  inductive type_fmla (c : ctx) (f : fmla) =
+    | tf_true : forall c.
+        type_fmla c FTrue
+    | tf_false : forall c.
+        type_fmla c FFalse
+    | tf_eq : forall c t1 t2 ty.
+        type_term c t1 ty ->
+        type_term c t2 ty ->
+        type_fmla c (FEq t1 t2)
+    | tf_cmp : forall c o t1 t2.
+        type_term c t1 (TApp TInt Nil) ->
+        type_term c t2 (TApp TInt Nil) ->
+        type_fmla c (FCmp o t1 t2)
+    | tf_and : forall c f1 f2.
+        type_fmla c f1 ->
+        type_fmla c f2 ->
+        type_fmla c (FAnd f1 f2)
+    | tf_imp : forall c f1 f2.
+        type_fmla c f1 ->
+        type_fmla c f2 ->
+        type_fmla c (FImp f1 f2)
+    | tf_not : forall c f1.
+        type_fmla c f1 ->
+        type_fmla c (FNot f1)
+    | tf_let : forall c bs ts f1.
+        distinct (bind_names bs) ->
+        type_binds c bs ts ->
+        type_fmla (extend_binds c bs ts) f1 ->
+        type_fmla c (FLet bs f1)
+    | tf_forall : forall c x ty f1.
+        base_type ty ->
+        type_fmla c[x <- Some (Ghost, ty)] f1 ->
+        type_fmla c (FForall x ty f1)
+        
+  (* let (reg x, ghost y) = (1, 2) in (y, x) *)
+  constant ex_simul : expr =
+    ELet (Cons (Reg, "x") (Cons (Ghost, "y") Nil))
+         (EAtoms (Cons (AVal (VConst (CInt 1))) (Cons (AVal (VConst (CInt 2))) Nil)))
+         (EAtoms (Cons (AVar "y") (Cons (AVar "x") Nil)))
+                   
 end

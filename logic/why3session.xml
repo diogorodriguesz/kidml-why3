@@ -63,9 +63,6 @@
  </goal>
 </theory>
 <theory name="Logic">
- <goal name="term_of_atom_var">
- <proof prover="0" obsolete="true"><result status="valid" time="0.013334" steps="33"/></proof>
- </goal>
  <goal name="interp_add">
  <proof prover="0" obsolete="true"><result status="valid" time="0.018065" steps="113"/></proof>
  </goal>
